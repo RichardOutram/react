@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sebmck/one-update-path — Side-by-Side Bug Reproductions</title>
+    <style>
+      :root {
+        --bg: #0d1117;
+        --panel: #161b22;
+        --panel-2: #1c2128;
+        --border: #30363d;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --pass-bg: rgba(46, 160, 67, 0.15);
+        --pass-fg: #3fb950;
+        --pass-border: rgba(63, 185, 80, 0.4);
+        --fail-bg: rgba(248, 81, 73, 0.15);
+        --fail-fg: #f85149;
+        --fail-border: rgba(248, 81, 73, 0.4);
+        --accent: #58a6ff;
+        --warn: #d29922;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+      header {
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+        padding: 20px 24px;
+      }
+      .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 22px;
+        font-weight: 600;
+      }
+      .subtitle {
+        color: var(--muted);
+        font-size: 14px;
+        margin: 0 0 14px;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        font-size: 13px;
+      }
+      .pill {
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 4px 10px;
+        color: var(--muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+      }
+      .controls {
+        margin-top: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+      }
+      button {
+        background: #238636;
+        color: #fff;
+        border: 1px solid rgba(240, 246, 252, 0.15);
+        border-radius: 6px;
+        padding: 8px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #2ea043;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      button.secondary {
+        background: var(--panel-2);
+        color: var(--text);
+        border-color: var(--border);
+      }
+      button.secondary:hover {
+        border-color: var(--accent);
+      }
+      #summary {
+        font-size: 13px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: var(--muted);
+      }
+      main {
+        padding: 24px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        margin-bottom: 20px;
+        overflow: hidden;
+      }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel-2);
+      }
+      .card-title {
+        margin: 0 0 4px;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .card-meta {
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .severity {
+        color: var(--warn);
+        font-weight: 600;
+      }
+      .loc {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: var(--accent);
+      }
+      .card-body {
+        padding: 16px 20px;
+      }
+      .summary-text {
+        margin: 0 0 12px;
+        font-size: 14px;
+      }
+      .root-cause {
+        margin: 0 0 14px;
+        padding: 10px 12px;
+        border-left: 3px solid var(--accent);
+        background: rgba(88, 166, 255, 0.08);
+        font-size: 13px;
+        color: #c9d1d9;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+      @media (max-width: 780px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .result-box {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px 14px;
+        background: var(--bg);
+      }
+      .result-box.pass {
+        border-color: var(--pass-border);
+        background: var(--pass-bg);
+      }
+      .result-box.fail {
+        border-color: var(--fail-border);
+        background: var(--fail-bg);
+      }
+      .result-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .badge {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--muted);
+      }
+      .badge.pass {
+        color: var(--pass-fg);
+        border-color: var(--pass-border);
+        background: rgba(46, 160, 67, 0.2);
+      }
+      .badge.fail {
+        color: var(--fail-fg);
+        border-color: var(--fail-border);
+        background: rgba(248, 81, 73, 0.2);
+      }
+      .kv {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        word-break: break-word;
+        margin: 4px 0;
+      }
+      .kv span {
+        color: var(--muted);
+      }
+      .detail {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #c9d1d9;
+      }
+      details {
+        border-top: 1px solid var(--border);
+        padding-top: 10px;
+      }
+      summary {
+        cursor: pointer;
+        font-size: 13px;
+        color: var(--accent);
+        user-select: none;
+      }
+      pre {
+        margin: 10px 0 0;
+        padding: 12px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow-x: auto;
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .sandbox {
+        position: absolute;
+        left: -99999px;
+        top: 0;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <h1>sebmck/one-update-path — Live Side-by-Side Bug Reproductions</h1>
+        <p class="subtitle">
+          Real browser ESM builds (zero mock schedulers) comparing upstream
+          <code>origin/main</code> against <code>sebmck/one-update-path</code> on 6
+          verified regressions.
+        </p>
+        <div class="meta">
+          <span class="pill">base: origin/main @ b8346a23d</span>
+          <span class="pill">fork: sebmck/one-update-path @ b214eaf6c</span>
+          <span class="pill">mode: experimental dev ESM</span>
+        </div>
+        <div class="controls">
+          <button id="run-all">Run All 6 Reproductions</button>
+          <span id="summary">Click "Run All 6 Reproductions" (or any individual card) to verify live.</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="wrap" id="cards"></div>
+    </main>
+
+    <div id="sandbox" class="sandbox" aria-hidden="true"></div>
+
+    <script type="module">
+      import {SCENARIOS} from './scenarios.js';
+
+      const cardsEl = document.getElementById('cards');
+      const runAllBtn = document.getElementById('run-all');
+      const summaryEl = document.getElementById('summary');
+      const sandboxEl = document.getElementById('sandbox');
+      let runCounter = 0;
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      const cardRefs = new Map();
+
+      for (const s of SCENARIOS) {
+        const card = document.createElement('section');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Bug ${escapeHtml(s.number)}: ${escapeHtml(s.title)}</h2>
+              <div class="card-meta">
+                <span class="severity">${escapeHtml(s.severity)}</span>
+                <span class="loc">${escapeHtml(s.location)}</span>
+              </div>
+            </div>
+            <button class="secondary" data-run="${escapeHtml(s.id)}">Run</button>
+          </div>
+          <div class="card-body">
+            <p class="summary-text">${escapeHtml(s.summary)}</p>
+            <div class="root-cause"><strong>Root cause:</strong> ${escapeHtml(s.rootCause)}</div>
+            <div class="grid">
+              <div class="result-box" data-box="main">
+                <div class="result-head">
+                  <span>origin/main (b8346a23d)</span>
+                  <span class="badge" data-badge="main">NOT RUN</span>
+                </div>
+                <div class="kv" data-out="main"><span>Result:</span> —</div>
+              </div>
+              <div class="result-box" data-box="fork">
+                <div class="result-head">
+                  <span>sebmck/one-update-path (b214eaf6c)</span>
+                  <span class="badge" data-badge="fork">NOT RUN</span>
+                </div>
+                <div class="kv" data-out="fork"><span>Result:</span> —</div>
+              </div>
+            </div>
+            <details>
+              <summary>Minimal reproduction code</summary>
+              <pre><code>${escapeHtml(s.code)}</code></pre>
+            </details>
+          </div>
+        `;
+        cardsEl.appendChild(card);
+
+        const btn = card.querySelector('button[data-run]');
+        btn.addEventListener('click', () => runScenario(s));
+        cardRefs.set(s.id, {
+          btn,
+          mainBox: card.querySelector('[data-box="main"]'),
+          mainBadge: card.querySelector('[data-badge="main"]'),
+          mainOut: card.querySelector('[data-out="main"]'),
+          forkBox: card.querySelector('[data-box="fork"]'),
+          forkBadge: card.querySelector('[data-badge="fork"]'),
+          forkOut: card.querySelector('[data-out="fork"]'),
+        });
+      }
+
+      function renderResult(box, badge, out, res) {
+        box.classList.remove('pass', 'fail');
+        badge.classList.remove('pass', 'fail');
+        box.classList.add(res.passed ? 'pass' : 'fail');
+        badge.classList.add(res.passed ? 'pass' : 'fail');
+        badge.textContent = res.passed ? 'PASS' : 'FAIL (BUG)';
+        out.innerHTML = `
+          <div><span>Expected:</span> ${escapeHtml(res.expected)}</div>
+          <div><span>Actual:</span>   ${escapeHtml(res.actual)}</div>
+          <div class="detail">${escapeHtml(res.detail)}</div>
+        `;
+      }
+
+      async function runScenario(s) {
+        const ref = cardRefs.get(s.id);
+        ref.btn.disabled = true;
+        ref.mainBadge.textContent = 'RUNNING…';
+        ref.forkBadge.textContent = 'RUNNING…';
+
+        const nonce = ++runCounter;
+        // Fresh ESM module instances per run so Bug 4's fatal commit crash
+        // cannot poison subsequent roots in the same runtime.
+        const [mainLib, forkLib] = await Promise.all([
+          import(`./vendor/react-main.esm.js?run=${nonce}`),
+          import(`./vendor/react-fork.esm.js?run=${nonce}`),
+        ]);
+
+        const cMain = document.createElement('div');
+        const cFork = document.createElement('div');
+        sandboxEl.append(cMain, cFork);
+
+        let rMain;
+        let rFork;
+        try {
+          rMain = await s.run(mainLib, cMain);
+          rFork = await s.run(forkLib, cFork);
+        } finally {
+          cMain.remove();
+          cFork.remove();
+          ref.btn.disabled = false;
+        }
+
+        renderResult(ref.mainBox, ref.mainBadge, ref.mainOut, rMain);
+        renderResult(ref.forkBox, ref.forkBadge, ref.forkOut, rFork);
+        return {rMain, rFork};
+      }
+
+      async function runAll() {
+        runAllBtn.disabled = true;
+        summaryEl.textContent = 'Running all 6 scenarios…';
+        let mainPass = 0;
+        let forkFail = 0;
+        for (const s of SCENARIOS) {
+          const {rMain, rFork} = await runScenario(s);
+          if (rMain.passed) mainPass++;
+          if (!rFork.passed) forkFail++;
+        }
+        summaryEl.textContent = `Verified: origin/main ${mainPass}/${SCENARIOS.length} PASS | sebmck/one-update-path ${forkFail}/${SCENARIOS.length} FAIL (reproduced)`;
+        runAllBtn.disabled = false;
+      }
+
+      runAllBtn.addEventListener('click', runAll);
+      // Auto-run on page load for immediate visual proof.
+      runAll();
+    </script>
+  </body>
+</html>
